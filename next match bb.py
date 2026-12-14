@@ -253,33 +253,48 @@ def ensure_font(drive, font_files):
 
 
 def find_logo(drive, logo_files, sheet_name):
-    def try_match(name):
-        target = _norm(name)
-        if not target:
-            return None
+    target_tokens = set(_tokens(sheet_name))
+    target_norm = _norm(sheet_name)
 
-        f = find_by_basename(logo_files, name)
-        if f:
-            return f
+    if not target_tokens:
+        return None
 
-        tset = set(_tokens(name))
-        best = None
+    best = None
+    best_score = -1
 
-        for lf in logo_files:
-            base = os.path.splitext(lf['name'])[0]
-            lset = set(_tokens(base))
+    for lf in logo_files:
+        base = os.path.splitext(lf['name'])[0]
+        logo_tokens = set(_tokens(base))
+        logo_norm = _norm(base)
 
-            if not lset:
+        if not logo_tokens:
+            continue
+
+        # Exact normalized match
+        if logo_norm == target_norm:
+            return lf
+
+        # Best case:
+        # logo name is fully contained in opponent name.
+        # Example:
+        #   logo:     slavia tygri praha
+        #   opponent: slavia tygri praha d
+        if logo_tokens <= target_tokens:
+            score = 1000 + len(logo_tokens)
+        else:
+            overlap = len(logo_tokens & target_tokens)
+
+            # Ignore weak one-word matches like just "praha"
+            if overlap < 2:
                 continue
 
-            if tset == lset or tset <= lset or lset <= tset:
-                return lf
+            score = overlap
 
-            overlap = len(tset & lset)
-            if overlap and overlap >= max(1, min(len(tset), len(lset))):
-                best = lf
+        if score > best_score:
+            best_score = score
+            best = lf
 
-        return best
+    return best
 
     f = try_match(sheet_name)
     if f:
